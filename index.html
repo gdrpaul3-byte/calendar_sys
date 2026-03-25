@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>캘린더</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px 16px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      color: #2d3748;
+      margin-bottom: 20px;
+      letter-spacing: -0.5px;
+    }
+
+    .container {
+      display: flex;
+      gap: 20px;
+      width: 100%;
+      max-width: 900px;
+      flex-wrap: wrap;
+    }
+
+    /* ── 캘린더 패널 ── */
+    .calendar-panel {
+      flex: 1 1 340px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    .cal-header {
+      background: #4f6ef7;
+      color: #fff;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cal-header .month-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .cal-header button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: #fff;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+    }
+    .cal-header button:hover { background: rgba(255,255,255,0.35); }
+
+    .cal-body { padding: 16px; }
+
+    .day-names {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .day-names span {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #a0aec0;
+      padding: 4px 0;
+    }
+    .day-names span:first-child { color: #fc8181; }
+    .day-names span:last-child  { color: #63b3ed; }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: 0.85rem;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s;
+      color: #2d3748;
+    }
+    .day-cell:hover { background: #ebf4ff; }
+    .day-cell.empty { cursor: default; }
+    .day-cell.empty:hover { background: transparent; }
+    .day-cell.sunday  { color: #e53e3e; }
+    .day-cell.saturday { color: #3182ce; }
+    .day-cell.today {
+      background: #4f6ef7;
+      color: #fff !important;
+      font-weight: 700;
+    }
+    .day-cell.today:hover { background: #3b5bdb; }
+    .day-cell.selected {
+      outline: 2px solid #4f6ef7;
+      outline-offset: 1px;
+    }
+    .day-cell.has-event::after {
+      content: '';
+      position: absolute;
+      bottom: 4px;
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: #f6ad55;
+    }
+    .day-cell.today.has-event::after { background: #fff; }
+
+    /* ── 일정 패널 ── */
+    .event-panel {
+      flex: 1 1 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .selected-date-title {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #4f6ef7;
+    }
+
+    .add-form {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .add-form input, .add-form select {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    .add-form input:focus, .add-form select:focus { border-color: #4f6ef7; }
+
+    .add-form .row { display: flex; gap: 8px; }
+
+    .add-form button {
+      background: #4f6ef7;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .add-form button:hover { background: #3b5bdb; }
+
+    .event-list {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      padding: 16px;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 340px;
+    }
+
+    .event-list h3 {
+      font-size: 0.85rem;
+      color: #a0aec0;
+      font-weight: 600;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .event-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #f7fafc;
+    }
+    .event-item:last-child { border-bottom: none; }
+
+    .event-color {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .event-info { flex: 1; }
+    .event-title { font-size: 0.9rem; font-weight: 600; color: #2d3748; }
+    .event-time  { font-size: 0.78rem; color: #a0aec0; margin-top: 2px; }
+
+    .event-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #cbd5e0;
+      font-size: 1rem;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .event-delete:hover { color: #e53e3e; }
+
+    .no-events {
+      text-align: center;
+      color: #cbd5e0;
+      font-size: 0.88rem;
+      padding: 20px 0;
+    }
+
+    /* colors */
+    .color-blue   { background: #4f6ef7; }
+    .color-green  { background: #48bb78; }
+    .color-red    { background: #fc8181; }
+    .color-orange { background: #f6ad55; }
+    .color-purple { background: #9f7aea; }
+
+    /* ── 알림 토스트 ── */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: all;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.14);
+      padding: 14px 16px;
+      width: 300px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      border-left: 4px solid #4f6ef7;
+      animation: toastIn 0.35s cubic-bezier(.2,.8,.4,1) forwards;
+      position: relative;
+    }
+
+    .toast.hide {
+      animation: toastOut 0.3s ease forwards;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(40px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateX(0); }
+      to   { opacity: 0; transform: translateX(40px); }
+    }
+
+    .toast-icon {
+      font-size: 1.4rem;
+      line-height: 1;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .toast-body { flex: 1; }
+
+    .toast-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #4f6ef7;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+    }
+
+    .toast-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 2px;
+    }
+
+    .toast-sub {
+      font-size: 0.78rem;
+      color: #718096;
+    }
+
+    .toast-close {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #cbd5e0;
+      font-size: 0.95rem;
+      line-height: 1;
+      padding: 0;
+      flex-shrink: 0;
+      transition: color 0.2s;
+    }
+    .toast-close:hover { color: #718096; }
+  </style>
+</head>
+<body>
+
+<h1>📅 캘린더</h1>
+<div id="toast-container"></div>
+
+<div class="container">
+  <!-- 캘린더 -->
+  <div class="calendar-panel">
+    <div class="cal-header">
+      <button id="prevBtn">&#8249;</button>
+      <span class="month-title" id="monthTitle"></span>
+      <button id="nextBtn">&#8250;</button>
+    </div>
+    <div class="cal-body">
+      <div class="day-names">
+        <span>일</span><span>월</span><span>화</span><span>수</span>
+        <span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="days-grid" id="daysGrid"></div>
+    </div>
+  </div>
+
+  <!-- 일정 패널 -->
+  <div class="event-panel">
+    <div class="selected-date-title" id="selectedDateTitle">날짜를 선택하세요</div>
+
+    <div class="add-form">
+      <input type="text" id="eventTitle" placeholder="일정 제목" maxlength="60" />
+      <div class="row">
+        <input type="time" id="eventTime" style="flex:1" />
+        <select id="eventColor" style="flex:1">
+          <option value="blue">파랑</option>
+          <option value="green">초록</option>
+          <option value="red">빨강</option>
+          <option value="orange">주황</option>
+          <option value="purple">보라</option>
+        </select>
+      </div>
+      <button id="addBtn">+ 일정 추가</button>
+    </div>
+
+    <div class="event-list">
+      <h3>일정 목록</h3>
+      <div id="eventListBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── 상태 ──────────────────────────────────────────
+  const today = new Date();
+  let curYear  = today.getFullYear();
+  let curMonth = today.getMonth();
+  let selectedDate = null; // 'YYYY-MM-DD'
+
+  // 로컬스토리지에서 불러오기
+  let events = JSON.parse(localStorage.getItem('cal_events') || '{}');
+  // events 구조: { 'YYYY-MM-DD': [{id, title, time, color}, ...] }
+
+  function saveEvents() {
+    localStorage.setItem('cal_events', JSON.stringify(events));
+  }
+
+  function dateKey(y, m, d) {
+    return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  }
+
+  function todayKey() {
+    return dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  }
+
+  // ── 렌더 캘린더 ───────────────────────────────────
+  function renderCalendar() {
+    document.getElementById('monthTitle').textContent =
+      `${curYear}년 ${curMonth + 1}월`;
+
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(curYear, curMonth, 1).getDay();
+    const lastDate = new Date(curYear, curMonth + 1, 0).getDate();
+
+    // 빈 셀
+    for (let i = 0; i < firstDay; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'day-cell empty';
+      grid.appendChild(cell);
+    }
+
+    for (let d = 1; d <= lastDate; d++) {
+      const cell = document.createElement('div');
+      const key  = dateKey(curYear, curMonth, d);
+      const dow  = new Date(curYear, curMonth, d).getDay();
+
+      cell.className = 'day-cell';
+      if (dow === 0) cell.classList.add('sunday');
+      if (dow === 6) cell.classList.add('saturday');
+      if (key === todayKey()) cell.classList.add('today');
+      if (key === selectedDate) cell.classList.add('selected');
+      if (events[key] && events[key].length > 0) cell.classList.add('has-event');
+
+      cell.textContent = d;
+      cell.addEventListener('click', () => selectDate(key, d));
+      grid.appendChild(cell);
+    }
+  }
+
+  // ── 날짜 선택 ─────────────────────────────────────
+  function selectDate(key, d) {
+    selectedDate = key;
+    const [y, m] = key.split('-');
+    document.getElementById('selectedDateTitle').textContent =
+      `${y}년 ${parseInt(m)}월 ${d}일`;
+    renderCalendar();
+    renderEventList();
+  }
+
+  // ── 일정 목록 렌더 ────────────────────────────────
+  function renderEventList() {
+    const body = document.getElementById('eventListBody');
+    body.innerHTML = '';
+
+    if (!selectedDate || !events[selectedDate] || events[selectedDate].length === 0) {
+      body.innerHTML = '<div class="no-events">일정이 없습니다</div>';
+      return;
+    }
+
+    const list = [...events[selectedDate]].sort((a,b) => (a.time||'').localeCompare(b.time||''));
+    list.forEach(ev => {
+      const item = document.createElement('div');
+      item.className = 'event-item';
+      item.innerHTML = `
+        <div class="event-color color-${ev.color}"></div>
+        <div class="event-info">
+          <div class="event-title">${escHtml(ev.title)}</div>
+          <div class="event-time">${ev.time || '시간 미설정'}</div>
+        </div>
+        <button class="event-delete" data-id="${ev.id}" title="삭제">✕</button>
+      `;
+      item.querySelector('.event-delete').addEventListener('click', () => deleteEvent(ev.id));
+      body.appendChild(item);
+    });
+  }
+
+  // ── 일정 추가 ─────────────────────────────────────
+  document.getElementById('addBtn').addEventListener('click', () => {
+    if (!selectedDate) { alert('날짜를 먼저 선택하세요.'); return; }
+    const title = document.getElementById('eventTitle').value.trim();
+    if (!title) { alert('일정 제목을 입력하세요.'); return; }
+
+    const ev = {
+      id:    Date.now(),
+      title: title,
+      time:  document.getElementById('eventTime').value,
+      color: document.getElementById('eventColor').value
+    };
+
+    if (!events[selectedDate]) events[selectedDate] = [];
+    events[selectedDate].push(ev);
+    saveEvents();
+
+    document.getElementById('eventTitle').value = '';
+    document.getElementById('eventTime').value  = '';
+
+    renderCalendar();
+    renderEventList();
+    // 내일 일정이면 즉시 알림 재확인
+    if (selectedDate === tomorrowKey()) recheckNotifications();
+  });
+
+  // ── 일정 삭제 ─────────────────────────────────────
+  function deleteEvent(id) {
+    if (!selectedDate || !events[selectedDate]) return;
+    events[selectedDate] = events[selectedDate].filter(e => e.id !== id);
+    if (events[selectedDate].length === 0) delete events[selectedDate];
+    saveEvents();
+    renderCalendar();
+    renderEventList();
+  }
+
+  // ── 이전 / 다음 달 ────────────────────────────────
+  document.getElementById('prevBtn').addEventListener('click', () => {
+    curMonth--;
+    if (curMonth < 0) { curMonth = 11; curYear--; }
+    renderCalendar();
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    curMonth++;
+    if (curMonth > 11) { curMonth = 0; curYear++; }
+    renderCalendar();
+  });
+
+  // ── Enter 키로 추가 ───────────────────────────────
+  document.getElementById('eventTitle').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('addBtn').click();
+  });
+
+  // ── 유틸 ─────────────────────────────────────────
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── 알림 토스트 ───────────────────────────────────
+  const NOTIF_KEY = 'cal_notif_shown';
+
+  function tomorrowKey() {
+    const t = new Date(today);
+    t.setDate(t.getDate() + 1);
+    return dateKey(t.getFullYear(), t.getMonth(), t.getDate());
+  }
+
+  function showToast(ev, dateLabel) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerHTML = `
+      <div class="toast-icon">🔔</div>
+      <div class="toast-body">
+        <div class="toast-label">내일 일정 알림</div>
+        <div class="toast-title">${escHtml(ev.title)}</div>
+        <div class="toast-sub">${dateLabel}${ev.time ? ' · ' + ev.time : ''}</div>
+      </div>
+      <button class="toast-close" title="닫기">✕</button>
+    `;
+
+    function dismiss() {
+      toast.classList.add('hide');
+      toast.addEventListener('animationend', () => toast.remove(), { once: true });
+    }
+
+    toast.querySelector('.toast-close').addEventListener('click', dismiss);
+    // 8초 후 자동 닫힘
+    setTimeout(dismiss, 8000);
+
+    container.appendChild(toast);
+  }
+
+  function checkTomorrowNotifications() {
+    const tmKey   = tomorrowKey();
+    const shownKey = NOTIF_KEY + '_' + tmKey;
+
+    // 오늘 이미 알림을 띄웠으면 스킵 (새로고침마다 반복 방지)
+    if (sessionStorage.getItem(shownKey)) return;
+
+    const tmEvents = events[tmKey];
+    if (!tmEvents || tmEvents.length === 0) return;
+
+    const [y, m, d] = tmKey.split('-');
+    const dateLabel = `${y}년 ${parseInt(m)}월 ${parseInt(d)}일`;
+
+    // 각 일정마다 토스트 (최대 5개, 0.3초 간격)
+    const list = [...tmEvents].sort((a,b) => (a.time||'').localeCompare(b.time||''));
+    list.slice(0, 5).forEach((ev, i) => {
+      setTimeout(() => showToast(ev, dateLabel), i * 300);
+    });
+
+    sessionStorage.setItem(shownKey, '1');
+  }
+
+  // 일정 추가 후에도 새로 체크 (방금 추가한 내일 일정 즉시 알림)
+  function recheckNotifications() {
+    const tmKey    = tomorrowKey();
+    const shownKey = NOTIF_KEY + '_' + tmKey;
+    sessionStorage.removeItem(shownKey);
+    checkTomorrowNotifications();
+  }
+
+  // ── 초기화 ────────────────────────────────────────
+  renderCalendar();
+  checkTomorrowNotifications();
+</script>
+</body>
+</html>
